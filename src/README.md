@@ -24,7 +24,7 @@ The target is 90% recall with a 90 day cap. Every graded answer is logged by mon
 
 ## Backups
 `site/backup.js` saves lines, intervals and the review log as a new JSON file in the Drive folder
-"Chess Drill backups". The newest five are kept; older ones are moved to Drive's trash. It only works in the claude.ai version.
+"Chess Drill backups". The newest five are kept; older ones are moved to Drive's trash. This describes the claude.ai version; the web version is covered below.
 
 ## Pieces
 `site/pieces.js` is built by `tools/make_pieces.py` from the cm-chessboard sprite (CC BY-SA 3.0,
@@ -39,7 +39,7 @@ The eval bar shows no moves, so it does not affect grading; its on/off choice is
 
 ## Explanations
 Explain sends the move to Claude (the `sample` capability, on the viewer's own usage) together with
-facts computed in `site/explain.js` and short Stockfish lines. It only works in the claude.ai version.
+facts computed in `site/explain.js` and short Stockfish lines. The web version needs your own API key (see below).
 Back and Forward step through the current line and into the one just finished.
 **Lines** shows your lines as a tree with opening names (list in `site/tree.js`). Each line shows its
 intervals; tap it to drill, edit or delete it. Drilling a line from here is extra reps: right answers
@@ -65,8 +65,8 @@ backups it made. Sync is manual: Back up and Restore.
 key, pasted into the app and kept on the device. The claude.ai version uses claude.ai's connection instead.
 
 **Offline version:** `python3 -I tools/offline.py` builds `dist-offline/`, which can be hosted on any HTTPS
-static host and added to a phone home screen. It has file backup in place of Drive and no new Claude
-explanations. Its data is separate from the claude.ai version.
+static host and added to a phone home screen. It adds file backup, its own Google Drive sign-in and
+Claude explanations with your own key. Its data is separate from the claude.ai version.
 
 **Switch move** (Drill tab): at your turn, tap it and play the move you would rather make (or, after a miss,
 tap **Use ... instead**). It generates the same lines, and saving carries on the session with them.
