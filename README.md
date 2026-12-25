@@ -1,7 +1,7 @@
 # Chess Drill
 
 A spaced-repetition chess opening trainer that runs in the browser and works offline.
-Repertoire and progress are stored on the device only; none of it is in this repository.
+Repertoire and progress are stored on the device; none of it is in this repository. Backing up to your own Google Drive is optional.
 
 ## Third-party components
 

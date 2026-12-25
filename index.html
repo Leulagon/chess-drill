@@ -81,7 +81,9 @@ a{color:inherit}
 .branch summary .count{margin-left:6px}.branch summary .count::before{content:"▸ "}.branch[open]>summary .count::before{content:"▾ "}
 .branch strong{display:block;color:var(--accent)}
 #status,.muted{color:var(--muted);font-size:13px}
-#note,#importNote,#driveNote{white-space:pre-line}
+#note,#importNote,#driveNote{white-space:pre-line;overflow-wrap:anywhere}
+#clientId{flex:1;min-width:0;font-size:16px}
+#fileRow{margin-top:8px}
 .backup{display:block;width:100%;margin-bottom:8px}
 .focus #offlineNote{display:none}
 </style>
@@ -162,6 +164,9 @@ a{color:inherit}
       <p id="driveHelp" class="muted">Back up saves your lines, intervals and explanations.</p>
       <p id="driveNote" class="muted" role="status"></p>
       <div id="backups"></div>
+      <div id="clientBox" class="row" hidden><input id="clientId" aria-label="Google client ID" placeholder="Google client ID" autocapitalize="off" autocorrect="off" spellcheck="false"><button id="clientSave">Save ID</button></div>
+      <button id="clientChange" hidden>Change Google client ID</button>
+      <div id="fileRow" class="row" hidden><button id="saveFileBtn">Save backup file</button><button id="loadFileBtn">Restore from file</button></div>
     </section>
     <p id="credits" class="muted">Pieces by Cburnett and Rfc1394, via cm-chessboard, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. Engine: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 19</a> (<a href="stockfish-license.txt">GPLv3</a>). Human-like moves: <a href="https://github.com/CSSLab/maia3">Maia-3</a> (<a href="maia/NOTICE.txt">AGPL-3.0</a>).</p>
   </div>
@@ -178,6 +183,7 @@ a{color:inherit}
 <script src="engine.js"></script>
 <script src="maia.js"></script>
 <script src="explain.js"></script>
+<script src="drive.js"></script>
 <script src="app.js"></script>
 <script src="register.js"></script>
 </body>

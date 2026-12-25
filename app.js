@@ -1247,37 +1247,40 @@ function driveError(e) {
   if (code === 'approval_required') return 'Drive access was not allowed. Tap again to be asked.';
   return 'Drive did not work: ' + (e?.message || code || 'unknown error');
 }
-async function withDrive(button, job) {
+// claude.ai uses your Drive connector. The web app signs in to Google itself.
+const cloud = !window.claude && window.DriveWeb || Backup;
+async function withDrive(button, action, job) {
   button.disabled = true; driveNote('Working…');
   try {
-    if (!await Backup.connect()) driveNote('Google Drive backup only works in the claude.ai version of this app.');
-    else await job();
+    const ready = await cloud.connect(action);
+    if (ready === true) await job();
+    else driveNote(ready || 'Google Drive backup only works in the claude.ai and web versions of this app.');
   } catch (e) { driveNote(driveError(e)); }
   button.disabled = false;
 }
 
 const explanationCount = b => '\nIncluded ' + Object.keys(b.notes).length + ' saved explanations.';
-$('backupBtn').onclick = () => withDrive($('backupBtn'), async () => {
+$('backupBtn').onclick = () => withDrive($('backupBtn'), 'backup', async () => {
   if (!lines().length) return driveNote('Nothing to back up yet.');
   const saved = await Store.snapshot();
-  const r = await Backup.save(saved);
+  const r = await cloud.save(saved);
   $('backups').textContent = ''; // an old restore list may name a removed file
   driveNote('Saved to Drive: ' + r.title + explanationCount(saved) +
     (r.removed ? '\nMoved ' + r.removed + ' older to Drive trash.' : '') +
-    (r.cleanupFailed ? '\nCould not remove older backups this time.' : ''));
+    (r.cleanupFailed ? '\nSome older backups could not be removed from this version.' : ''));
 });
 
-$('restoreBtn').onclick = () => withDrive($('restoreBtn'), async () => {
+$('restoreBtn').onclick = () => withDrive($('restoreBtn'), 'restore', async () => {
   const box = $('backups');
   box.textContent = '';
-  const files = await Backup.list();
+  const files = await cloud.list();
   driveNote(files.length ? 'Pick a backup. It replaces your lines and intervals.' : 'No backups found in Drive.');
   for (const file of files) {
     const b = el('button', file.title.replace('chess-drill-backup ', '').replace('.json', ''), 'backup');
     b.onclick = () => {
       if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to restore ' + b.textContent; return; }
-      withDrive(b, async () => {
-        const backup = await Backup.read(file.id);
+      withDrive(b, 'restore', async () => {
+        const backup = await cloud.read(file.id);
         const notes = await Store.restore(backup);
         drill = null; loadEditor([], null); box.textContent = '';
         driveNote('Restored ' + backup.repertoire.length + ' lines and ' + Object.keys(backup.progress).length + ' intervals' + (notes ? ', plus ' + notes + ' explanations.' : '.'));
@@ -1386,14 +1389,12 @@ $('exportBtn').onclick = async () => {
 };
 
 // ---------- backup files ----------
-// Outside claude.ai there is no Drive connector, so backups are files you keep yourself.
+// Outside claude.ai you can also keep backups as files, which works with no connection.
 // The format is the same as the Drive backup, so either version can restore the other's.
 function fileBackups() {
-  $('driveTitle').textContent = 'Backup file';
   $('driveHelp').textContent = 'A backup holds your lines, intervals and explanations. Restoring replaces what is on this device.';
-  $('backupBtn').textContent = 'Save backup file';
-  $('restoreBtn').textContent = 'Restore from file';
-  $('backupBtn').onclick = async () => {
+  $('fileRow').hidden = false;
+  $('saveFileBtn').onclick = async () => {
     if (!lines().length) return driveNote('Nothing to back up yet.');
     try {
       const saved = await Store.snapshot();
@@ -1407,7 +1408,7 @@ function fileBackups() {
       driveNote('Backup made: ' + lines().length + ' lines.' + explanationCount(saved));
     } catch (e) { if (e.name !== 'AbortError') driveNote('Could not make the backup: ' + e.message); }
   };
-  $('restoreBtn').onclick = () => $('restoreFile').click();
+  $('loadFileBtn').onclick = () => $('restoreFile').click();
   $('restoreFile').onchange = async e => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
@@ -1421,10 +1422,36 @@ function fileBackups() {
     } catch (error) { driveNote('Could not restore: ' + error.message); }
   };
 }
-if (!window.claude) fileBackups();
+function webDrive() {
+  const box = () => {
+    const set = !!DriveWeb.clientId();
+    $('clientBox').hidden = set; $('clientChange').hidden = !set;
+  };
+  $('clientSave').onclick = () => {
+    if (!DriveWeb.setClientId($('clientId').value)) return driveNote('That is not a client ID. It ends in .apps.googleusercontent.com');
+    box(); driveNote(DriveWeb.clientId() ? 'Saved. Now tap Back up or Restore.' : '');
+  };
+  $('clientChange').onclick = () => { $('clientId').value = DriveWeb.clientId(); $('clientBox').hidden = false; $('clientChange').hidden = true; };
+  box();
+}
+// Coming back from Google: finish what you tapped.
+function finishSignIn() {
+  const back = window.DriveWeb?.takeReturn();
+  if (!back) return;
+  drill = null; clearSwap(); render();
+  if (back.error) driveNote(back.error);
+  else $(back.action === 'restore' ? 'restoreBtn' : 'backupBtn').click();
+  $('drive').scrollIntoView();
+}
+if (!window.claude) {
+  fileBackups();
+  if (window.DriveWeb) webDrive();
+  else $('backupBtn').parentElement.hidden = true;
+  addEventListener('hashchange', finishSignIn);
+}
 $('seedBtn').hidden = !window.SEED.length;
 
-Store.init(() => { ready = true; $('app').hidden = false; render(); }, s => {
+Store.init(() => { const first = !ready; ready = true; $('app').hidden = false; render(); if (first && !window.claude) finishSignIn(); }, s => {
   $('status').textContent = s;
   $('status').classList.toggle('ok', /^(Synced|Saved )/.test(s)); // only problems show while drilling
 });

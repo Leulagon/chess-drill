@@ -18,18 +18,20 @@
     return typeof p === 'string' ? JSON.parse(p) : p || {};
   }
 
-  async function folderId(create) {
-    const found = json(await call('search_files', {
+  // There can be two folders of this name: the web app makes its own if Google
+  // will not let it write into the one made here.
+  async function folderIds() {
+    return (json(await call('search_files', {
       query: "title = '" + FOLDER + "' and mimeType = '" + FOLDER_TYPE + "'", excludeContentSnippets: true
-    })).files;
-    if (found?.length) return found[0].id;
-    if (!create) return null;
-    return json(await call('create_file', { title: FOLDER, contentMimeType: FOLDER_TYPE })).id;
+    })).files || []).map(f => f.id);
   }
+  const makeFolder = async () => json(await call('create_file', { title: FOLDER, contentMimeType: FOLDER_TYPE })).id;
 
   // Every backup file in the folder, newest first. Drive returns them a page at a time.
-  async function all(folder) {
-    let files = [], pageToken;
+  async function all(folders) {
+    let files = [];
+    for (const folder of folders) {
+    let pageToken;
     do {
       const page = json(await call('search_files', {
         query: "parentId = '" + folder + "' and title contains 'chess-drill-backup'",
@@ -38,13 +40,16 @@
       files = files.concat(page.files || []);
       pageToken = page.nextPageToken;
     } while (pageToken);
+    }
     const unique = [...new Map(files.map(f => [f.id, f])).values()];
     return unique.sort((a, b) => (b.createdTime || '').localeCompare(a.createdTime || ''));
   }
 
   async function save(backup) {
     const title = 'chess-drill-backup ' + new Date(backup.at).toLocaleString('sv') + '.json';
-    const folder = await folderId(true);
+    const folders = await folderIds();
+    if (!folders.length) folders.push(await makeFolder());
+    const folder = folders[0];
     const made = json(await call('create_file', {
       title, parentId: folder, contentMimeType: 'application/json',
       textContent: JSON.stringify(backup), disableConversionToGoogleType: true
@@ -54,15 +59,18 @@
     let removed = 0, cleanupFailed = false;
     try {
       if (!made.id) throw new Error('no id for the new file');
-      const older = (await all(folder)).filter(f => f.id !== made.id);
-      for (const f of older.slice(KEEP - 1)) { await call('trash_file', { fileId: f.id }); removed++; }
+      const older = (await all(folders)).filter(f => f.id !== made.id);
+      // One at a time: Drive may refuse a file the web app made, and the rest should still go.
+      for (const f of older.slice(KEEP - 1)) {
+        try { await call('trash_file', { fileId: f.id }); removed++; }
+        catch (e) { cleanupFailed = true; }
+      }
     } catch (e) { cleanupFailed = true; }
     return { title, removed, cleanupFailed };
   }
 
   async function list() {
-    const id = await folderId(false);
-    return id ? (await all(id)).slice(0, KEEP) : [];
+    return (await all(await folderIds())).slice(0, KEEP);
   }
 
   function fromBase64(s) {
