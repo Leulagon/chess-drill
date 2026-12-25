@@ -14,7 +14,7 @@ const FILES = {
  "icon-180.png": "dddb504bc096",
  "icon-192.png": "0c1ad4db57d6",
  "icon-512.png": "574609c8d7f5",
- "index.html": "00cb17cc88d2",
+ "index.html": "23fdad16d73c",
  "maia/NOTICE.txt": "66cb65c00d57",
  "maia/maia3.onnx": "787c7e4debcb",
  "maia/ort-wasm-simd-threaded.mjs": "30ed0b5cd118",
