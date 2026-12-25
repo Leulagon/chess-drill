@@ -1,0 +1,19 @@
+{
+  "name": "chess-drill",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "node --test tests/core.test.js"
+  },
+  "scripts": {
+    "test": "node --test tests/core.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "chess.js": "^0.10.3",
+    "ts-fsrs": "^6.0.1"
+  }
+}

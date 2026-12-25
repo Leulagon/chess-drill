@@ -11,3 +11,5 @@ Repertoire and progress are stored on the device; none of it is in this reposito
 - chess.js: BSD-2-Clause, see `licenses-chess.js.txt`
 - ts-fsrs (`fsrs.js`): MIT, see `licenses-ts-fsrs.txt`
 - Chess pieces (`pieces.js`): Cburnett and Rfc1394, modified by shaack, CC BY-SA 3.0
+
+Source, tests and build script: `src/` (start with `src/CLAUDE.md`).
