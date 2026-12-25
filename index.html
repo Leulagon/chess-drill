@@ -82,7 +82,8 @@ a{color:inherit}
 .branch strong{display:block;color:var(--accent)}
 #status,.muted{color:var(--muted);font-size:13px}
 #note,#importNote,#driveNote{white-space:pre-line;overflow-wrap:anywhere}
-#clientId{flex:1;min-width:0;font-size:16px}
+#clientId,#apiKey{flex:1;min-width:0;font-size:16px}
+#keyRemove[hidden]{display:none}
 #fileRow{margin-top:8px}
 .backup{display:block;width:100%;margin-bottom:8px}
 .focus #offlineNote{display:none}
@@ -184,6 +185,7 @@ a{color:inherit}
 <script src="maia.js"></script>
 <script src="explain.js"></script>
 <script src="drive.js"></script>
+<script src="claude-api.js"></script>
 <script src="app.js"></script>
 <script src="register.js"></script>
 </body>

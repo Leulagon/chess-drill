@@ -1,10 +1,11 @@
 // Keeps a copy of every file. Each is stored under its own content hash, so an update
 // downloads only what changed (the engine and Maia are large and rarely do).
 const FILES = {
- "app.js": "0b6cdee04cb9",
+ "app.js": "9abe8cf610fd",
  "backup.js": "f60b547cb270",
  "build.js": "d82ef2a1c32a",
  "chess.js": "1a6803b787dc",
+ "claude-api.js": "d18f327d4b5d",
  "core.js": "9318e47dfb52",
  "drive.js": "976fd2ca6914",
  "engine.js": "fb096cd5bc93",
@@ -13,7 +14,7 @@ const FILES = {
  "icon-180.png": "dddb504bc096",
  "icon-192.png": "0c1ad4db57d6",
  "icon-512.png": "574609c8d7f5",
- "index.html": "255422a756b5",
+ "index.html": "00cb17cc88d2",
  "maia/NOTICE.txt": "66cb65c00d57",
  "maia/maia3.onnx": "787c7e4debcb",
  "maia/ort-wasm-simd-threaded.mjs": "30ed0b5cd118",

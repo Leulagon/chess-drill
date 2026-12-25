@@ -19,7 +19,7 @@ head = '''<link rel="manifest" href="manifest.webmanifest">
 assert '</head>' in html and '<div id="app" hidden>' in html
 html = html.replace('</head>', head, 1)
 assert '<script src="app.js"></script>' in html
-html = html.replace('<script src="app.js"></script>', '<script src="drive.js"></script>\n<script src="app.js"></script>', 1)
+html = html.replace('<script src="app.js"></script>', '<script src="drive.js"></script>\n<script src="claude-api.js"></script>\n<script src="app.js"></script>', 1)
 html = html.replace('<div id="app" hidden>', '<div id="offlineNote" class="muted" role="status"></div>\n  <div id="app" hidden>', 1)
 html = html.replace('</style>', '.focus #offlineNote{display:none}\n</style>', 1)
 html = html.replace('</body>', '<script src="register.js"></script>\n</body>', 1)

@@ -61,6 +61,9 @@ redirect and reads and writes the same backup files as the claude.ai version. It
 `drive.file` (its own files) and `drive.readonly` (to see claude.ai backups). Each version can only remove
 backups it made. Sync is manual: Back up and Restore.
 
+**Web explanations:** `offline/claude-api.js` (added only to `dist-offline/`) calls the Claude API with your own
+key, pasted into the app and kept on the device. The claude.ai version uses claude.ai's connection instead.
+
 **Offline version:** `python3 -I tools/offline.py` builds `dist-offline/`, which can be hosted on any HTTPS
 static host and added to a phone home screen. It has file backup in place of Drive and no new Claude
 explanations. Its data is separate from the claude.ai version.

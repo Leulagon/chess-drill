@@ -742,7 +742,10 @@ async function writeExplanation(id, card, r) {
     Object.assign(card, { text: saved.t, note: saved.edited ? BY_YOU : BY_CLAUDE, saved: true });
     return refresh(card);
   }
-  if (!sample) { card.status = 'New explanations need the claude.ai version, and this move has no saved one.'; return refresh(card); }
+  // claude.ai lends the app its own connection; the web app uses your API key.
+  const web = !sample && window.ClaudeWeb, ask = sample || web?.ask;
+  const blocked = web ? web.problem() : !ask && 'New explanations need the claude.ai or web version, and this move has no saved one.';
+  if (blocked) { card.status = blocked; return refresh(card); }
   card.status = 'Checking with Stockfish…';
   refresh(card);
   const before = await engineLines(r.beforeFen);
@@ -755,13 +758,14 @@ async function writeExplanation(id, card, r) {
   refresh(card);
   const question = Explain.prompt({ ...r, checked: Explain.facts(Chess, r.beforeFen, r.san), before, after, hideReply });
   try {
-    const answer = await sample(question, {
+    const answer = await ask(question, {
       modelTier: 'default', effort: 'low', cache: false,
       onText: ({ text }) => { card.text = text; refresh(card); }
     });
     card.text = answer.text;
   } catch (error) {
-    const why = error.code === 'not_granted' ? 'Claude is not allowed for this app, so there is no explanation.'
+    const why = error.code === 'web' ? error.message
+      : error.code === 'not_granted' ? 'Claude is not allowed for this app, so there is no explanation.'
       : error.code === 'rate_limited' ? 'Claude’s usage limit was hit. Try again later.'
       : 'Claude could not answer. Hide this and tap Explain to try again.';
     card.text = error.text ? error.text + '\n' + why : why;
