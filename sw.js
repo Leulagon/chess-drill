@@ -6,7 +6,7 @@ const FILES = {
  "build.js": "d82ef2a1c32a",
  "chess.js": "1a6803b787dc",
  "core.js": "9318e47dfb52",
- "drive.js": "51274fc20b34",
+ "drive.js": "976fd2ca6914",
  "engine.js": "fb096cd5bc93",
  "explain.js": "8c8ebfb1091d",
  "fsrs.js": "507b389524d5",

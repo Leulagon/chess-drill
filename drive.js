@@ -8,8 +8,11 @@
   const API = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
   const ID = 'chessdrill.google.clientId', TOKEN = 'chessdrill.google.token', PENDING = 'chessdrill.google.pending';
 
+  // Not a secret: it only works from the addresses registered for it, for the listed test users.
+  const BUILT_IN = '838115681677-h229kfmvj2amjkuk3u0s3tt0rcernftv.apps.googleusercontent.com';
+
   const read_ = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
-  const clientId = () => localStorage.getItem(ID) || '';
+  const clientId = () => localStorage.getItem(ID) || BUILT_IN;
   const setClientId = id => {
     id = id.trim();
     if (id && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return false;
