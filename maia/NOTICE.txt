@@ -1,0 +1,9 @@
+maia3.onnx: Maia-3 (5M) by the Computational Social Science Lab, University of Toronto.
+Licence: GNU AGPL-3.0, https://www.gnu.org/licenses/agpl-3.0.html
+Source: https://github.com/CSSLab/maia3 (weights: UofTCSSLab/Maia3-5M, checkpoint maia3-5m.pt)
+8-bit ONNX conversion (third party; unchanged; released as maia3-5m-int8.onnx): release maia3-5m-int8-v1 of
+https://github.com/BillyBobFry/chess-teacher
+SHA-256 787c7e4debcb6ddfa2b89a223416c73855762b8b3b51d7499de1cc01930d6cf9
+
+ort.wasm.min.js, ort-wasm-simd-threaded.mjs/.wasm: onnxruntime-web 1.31.1 by Microsoft, MIT licence,
+https://github.com/microsoft/onnxruntime
