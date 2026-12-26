@@ -186,6 +186,13 @@
     return moves.map((m, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + m).join(' ');
   }
 
-  const api = { Chess, positionKey, hash, parseMoves, parseGames, cardsFor, changedCards, conflicts, addLine, isDue, grade, practiceGrade, lineStatus, addRun, recentRuns, weakLines, numbered };
+  // "3 hours ago", for telling backups apart at a glance.
+  function ago(then, now) {
+    const minutes = Math.floor((now - then) / 60000);
+    const [n, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.floor(minutes / 60), 'hour'] : [Math.floor(minutes / 1440), 'day'];
+    return n < 1 ? 'just now' : n + ' ' + unit + (n === 1 ? '' : 's') + ' ago';
+  }
+
+  const api = { ago, Chess, positionKey, hash, parseMoves, parseGames, cardsFor, changedCards, conflicts, addLine, isDue, grade, practiceGrade, lineStatus, addRun, recentRuns, weakLines, numbered };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

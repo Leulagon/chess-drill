@@ -1,20 +1,20 @@
 // Keeps a copy of every file. Each is stored under its own content hash, so an update
 // downloads only what changed (the engine and Maia are large and rarely do).
 const FILES = {
- "app.js": "9abe8cf610fd",
+ "app.js": "4c7bf4e12a68",
  "backup.js": "f60b547cb270",
  "build.js": "d82ef2a1c32a",
  "chess.js": "1a6803b787dc",
  "claude-api.js": "d18f327d4b5d",
- "core.js": "9318e47dfb52",
- "drive.js": "976fd2ca6914",
+ "core.js": "7da7f3b91f13",
+ "drive.js": "67eed0e7e9eb",
  "engine.js": "fb096cd5bc93",
  "explain.js": "8c8ebfb1091d",
  "fsrs.js": "507b389524d5",
  "icon-180.png": "dddb504bc096",
  "icon-192.png": "0c1ad4db57d6",
  "icon-512.png": "574609c8d7f5",
- "index.html": "23fdad16d73c",
+ "index.html": "eca4cd6c38bf",
  "maia/NOTICE.txt": "66cb65c00d57",
  "maia/maia3.onnx": "787c7e4debcb",
  "maia/ort-wasm-simd-threaded.mjs": "30ed0b5cd118",
@@ -30,7 +30,7 @@ const FILES = {
  "sf.wasm": "ee4f115bdb2d",
  "stockfish-license.txt": "0b383d5a63da",
  "store.js": "8196b49b0da1",
- "tree.js": "9d4d2608bcd2"
+ "tree.js": "24f0f59e277d"
 }; // { path: hash }
 const CACHE = 'chess-drill';
 const key = path => new URL(path + '?v=' + FILES[path], self.registration.scope).href;

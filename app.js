@@ -16,6 +16,54 @@ let selected = null;
 
 const lines = () => Store.get().repertoire || [];
 const mineLines = () => lines().map((l, i) => ({ l, i })).filter(x => x.l.c === color);
+// The opening chosen on the Drill tab, for each colour. '' is all of them.
+const picked = { w: '', b: '' };
+const openingList = () => Tree.openings(mineLines().map(x => ({ m: x.l.m, i: x.i })), color);
+function openingLines() {
+  const chosen = picked[color] && openingList().find(o => o.name === picked[color]);
+  return chosen ? mineLines().filter(x => chosen.ids.includes(x.i)) : mineLines();
+}
+// A branch tapped in that opening's tree, as the moves leading to its end. '' is the whole opening.
+const branchPick = { w: '', b: '' };
+const unfolded = new Map(); // branches you have opened or closed; only the first level starts open
+const under = (path, x) => (x.l.m + ' ').startsWith(path + ' ');
+function drillLines() {
+  const all = openingLines(), path = branchPick[color];
+  return path ? all.filter(x => under(path, x)) : all;
+}
+
+// The chosen opening as a tree. Tap a branch and the buttons above use only the lines under it.
+function renderPickTree() {
+  const box = $('pickTree');
+  box.textContent = '';
+  box.hidden = !!drill?.line || !picked[color];
+  if (box.hidden) return;
+  const draw = (b, before, depth) => {
+    const moves = before.concat(b.moves), path = moves.join(' '), key = color + '|' + picked[color] + '|' + path;
+    const fork = b.kids.length > 0, open = fork && (unfolded.get(key) ?? depth === 0);
+    const row = el('div', undefined, 'pick');
+    row.style.marginLeft = Math.min(depth, 6) * 10 + 'px';
+    const fold = el('button', open ? '▾' : '▸', 'fold');
+    fold.disabled = !fork;
+    fold.setAttribute('aria-label', open ? 'Close branch' : 'Open branch');
+    if (fork) { fold.setAttribute('aria-expanded', open); fold.onclick = () => { unfolded.set(key, !open); render(); }; }
+    const choose = el('button', undefined, 'choose');
+    if (b.names.length) choose.appendChild(el('strong', b.names[b.names.length - 1] + ' ')); // the most specific name
+    choose.appendChild(el('span', Tree.moveText(b.moves, b.ply)));
+    choose.appendChild(el('span', ' · ' + b.count + (b.count === 1 ? ' line' : ' lines'), 'muted'));
+    choose.setAttribute('aria-pressed', branchPick[color] === path);
+    choose.onclick = () => {
+      branchPick[color] = branchPick[color] === path ? '' : path;
+      if (fork && branchPick[color]) unfolded.set(key, true);
+      render();
+    };
+    row.append(fold, choose);
+    box.appendChild(row);
+    if (open) b.kids.forEach(k => draw(k, moves, depth + 1));
+  };
+  box.appendChild(el('p', 'Tap a branch to practice only the lines under it. Tap it again for the whole opening.', 'muted'));
+  Tree.build(openingLines().map(x => ({ m: x.l.m, i: x.i })), color).forEach(b => draw(b, [], 0));
+}
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -183,7 +231,7 @@ function lineHasDue(l) { return cardsFor(l).some(c => isDue(Store.get().progress
 const shuffled = list => list.slice().sort(() => Math.random() - 0.5);
 
 function startSession(all) {
-  const queue = shuffled(mineLines().map(x => x.l).filter(l => all || lineHasDue(l)));
+  const queue = shuffled(drillLines().map(x => x.l).filter(l => all || lineHasDue(l)));
   drill = { queue, all, done: 0, retry: new Set() };
   nextLine();
 }
@@ -191,7 +239,7 @@ function startSession(all) {
 // Extra reps, whether or not anything is due. mode: 'single' (picked on the Lines tab),
 // 'random' (never runs out) or 'weak' (your most-missed lines, worst first).
 const WEAK_COUNT = 10;
-const weakest = () => weakLines(mineLines().map(x => x.l), Store.get().stats, Store.get().progress).slice(0, WEAK_COUNT);
+const weakest = () => weakLines(drillLines().map(x => x.l), Store.get().stats, Store.get().progress).slice(0, WEAK_COUNT);
 
 function startPractice(mode, queue) {
   drill = { queue, all: true, done: 0, retry: new Set(), practice: true, mode, total: queue.length };
@@ -208,7 +256,7 @@ function turnMessage() {
 
 function nextLine() {
   if (drill.mode === 'random' && !drill.queue.length) {
-    drill.queue = shuffled(mineLines().map(x => x.l));
+    drill.queue = shuffled(drillLines().map(x => x.l));
     // Don't start the new round with the line you just played.
     if (drill.queue.length > 1 && drill.queue[0] === drill.line) drill.queue.push(drill.queue.shift());
   }
@@ -340,7 +388,9 @@ function renderDrill() {
   const playing = drill && drill.line;
   $('board').hidden = !playing;
   $('drillStart').hidden = !!playing;
+  $('openingSel').hidden = !!playing || !mineLines().length;
   $('drillStop').hidden = !playing;
+  if (playing) $('pickTree').hidden = true;
   if (!playing) clearSwap();
   $('switch').hidden = !swap;
   document.body.classList.toggle('swapping', !!swap);
@@ -358,16 +408,27 @@ function renderDrill() {
     $('history').textContent = numbered(now.moves);
   } else {
     $('history').textContent = '';
-    const due = mineLines().filter(x => lineHasDue(x.l)).length;
-    const n = mineLines().length;
+    const list = openingList(), sel = $('openingSel');
+    if (!list.some(o => o.name === picked[color])) picked[color] = ''; // its lines are gone
+    if (!picked[color] || !openingLines().some(x => under(branchPick[color], x))) branchPick[color] = '';
+    sel.textContent = '';
+    for (const o of [{ name: '', ids: mineLines() }, ...list]) {
+      const option = el('option', (o.name || 'All openings') + ' (' + o.ids.length + ')');
+      option.value = o.name;
+      sel.appendChild(option);
+    }
+    sel.value = picked[color];
+    const pool = drillLines(), due = pool.filter(x => lineHasDue(x.l)).length;
+    const n = pool.length, what = branchPick[color] ? 'selected ' : picked[color] ? picked[color] + ' ' : '';
     $('message').textContent = !n ? 'No lines for this color yet. Use Add.'
-      : due ? due + ' of ' + n + ' lines have moves due.' : 'Nothing due. ' + n + ' lines saved.';
+      : due ? due + ' of ' + n + ' ' + what + 'lines have moves due.' : 'Nothing due. ' + n + ' ' + what + 'lines saved.';
     $('dueBtn').disabled = !due;
     $('allBtn').disabled = !n;
     $('randomBtn').disabled = !n;
     const weak = weakest().length;
     $('weakBtn').disabled = !weak;
     $('weakBtn').textContent = weak ? 'Weak lines (' + weak + ')' : 'Weak lines';
+    renderPickTree();
   }
   $('engineBtn').hidden = $('barBtn').hidden = $('stepRow').hidden = !playing;
   renderSwitchButton();
@@ -965,7 +1026,7 @@ function renderList() {
     b.kids.forEach(k => node.appendChild(draw(k)));
     return node;
   };
-  Tree.build(mine).forEach(b => box.appendChild(draw(b)));
+  Tree.build(mine, color).forEach(b => box.appendChild(draw(b)));
   $('exportBtn').hidden = !mine.length;
 }
 
@@ -1274,13 +1335,22 @@ $('backupBtn').onclick = () => withDrive($('backupBtn'), 'backup', async () => {
     (r.cleanupFailed ? '\nSome older backups could not be removed from this version.' : ''));
 });
 
+// "Dec 25, 2:03 PM · 3 hours ago". Drive says when the file was made; the file name is the fallback.
+function backupLabel(file, now) {
+  const name = file.title.replace('chess-drill-backup ', '').replace('.json', '');
+  const made = new Date(file.createdTime || name.replace(' ', 'T'));
+  if (isNaN(made)) return name;
+  const when = made.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    ...(made.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }) });
+  return when + ' · ' + Core.ago(made, now);
+}
 $('restoreBtn').onclick = () => withDrive($('restoreBtn'), 'restore', async () => {
   const box = $('backups');
   box.textContent = '';
   const files = await cloud.list();
   driveNote(files.length ? 'Pick a backup. It replaces your lines and intervals.' : 'No backups found in Drive.');
   for (const file of files) {
-    const b = el('button', file.title.replace('chess-drill-backup ', '').replace('.json', ''), 'backup');
+    const b = el('button', backupLabel(file, Date.now()), 'backup');
     b.onclick = () => {
       if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to restore ' + b.textContent; return; }
       withDrive(b, 'restore', async () => {
@@ -1330,7 +1400,8 @@ $('cb').onclick = () => setColor('b');
 for (const t of ['drill', 'lines', 'add']) $('tab-' + t).onclick = () => show(t);
 $('dueBtn').onclick = () => startSession(false);
 $('allBtn').onclick = () => startSession(true);
-$('randomBtn').onclick = () => startPractice('random', shuffled(mineLines().map(x => x.l)));
+$('randomBtn').onclick = () => startPractice('random', shuffled(drillLines().map(x => x.l)));
+$('openingSel').onchange = () => { picked[color] = $('openingSel').value; branchPick[color] = ''; render(); };
 $('weakBtn').onclick = () => startPractice('weak', weakest());
 $('drillStop').onclick = () => {
   if (swap) { clearSwap(); return render(); }

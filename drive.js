@@ -113,7 +113,7 @@
     return { title, removed, cleanupFailed };
   }
 
-  const list = async () => (await backups()).slice(0, KEEP).map(f => ({ id: f.id, title: f.name }));
+  const list = async () => (await backups()).slice(0, KEEP).map(f => ({ id: f.id, title: f.name, createdTime: f.createdTime }));
   const read = async id => Backup.check(await (await call(API + '/' + id + '?alt=media')).text());
 
   window.DriveWeb = { connect, save, list, read, takeReturn, clientId, setClientId, redirectUri };

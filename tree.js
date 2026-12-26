@@ -2,90 +2,132 @@
 // Names are matched by position, so a different move order still gets the right name.
 (function (root) {
   const Core = root.Core || require('./core.js');
+  // Each opening is listed under the side that chooses it, so that you are only shown the
+  // ones your opponent can play against you. Setups of your own are left out.
   const NAMES = [
-    ['e4', "King's Pawn Opening"],
-    ['e4 e5', 'Open Game'],
-    ['e4 e5 Nf3', "King's Knight Opening"],
-    ['e4 e5 Nf3 f6', 'Damiano Defence'],
-    ['e4 e5 Nf3 f5', 'Latvian Gambit'],
-    ['e4 e5 Nf3 d5', 'Elephant Gambit'],
-    ['e4 e5 Nf3 d6', 'Philidor Defence'],
-    ['e4 e5 Nf3 d6 d4 exd4 Nxd4', 'Philidor, Exchange Variation'],
-    ['e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7', 'Philidor, Hanham Variation'],
-    ['e4 e5 Nf3 Nf6', "Petrov's Defence"],
-    ['e4 e5 Nf3 Nc6 Bc4', 'Italian Game'],
-    ['e4 e5 Nf3 Nc6 Bb5', 'Ruy Lopez'],
-    ['e4 e5 Nf3 Nc6 d4', 'Scotch Game'],
-    ['e4 e5 Nf3 Nc6 c3', 'Ponziani Opening'],
-    ['e4 e5 Nf3 Nc6 c3 d5 Qa4 f6', 'Steinitz Variation'],
-    ['e4 e5 Nf3 Nc6 Nc3 Nf6', 'Four Knights Game'],
-    ['e4 e5 Nf3 Nc6 Nc3 Nf6 d3', 'Four Knights Game'],
-    ['e4 e5 Nc3', 'Vienna Game'],
-    ['e4 e5 Nc3 Nf6 f4', 'Vienna Gambit'],
-    ['e4 e5 f4', "King's Gambit"],
-    ['e4 c5', 'Sicilian Defence'],
-    ['e4 c6', 'Caro-Kann Defence'],
-    ['e4 d5', 'Scandinavian Defence'],
-    ['e4 e6', 'French Defence'],
-    ['e4 e6 Nf3 d5 Nc3', 'French, Two Knights Variation'],
-    ['e4 g6', 'Modern Defence'],
-    ['e4 d6', 'Pirc Defence'],
-    ['e4 d6 d4 g6', 'Modern Defence'],
-    ['e4 d6 d4 g6 Nc3 Bg7 Be3', '150 Attack setup'],
-    ['e4 d6 d4 Nf6 Nc3 g6 Be3', 'Pirc, 150 Attack'],
-    ['e4 d6 d4 Nc6', 'Nimzowitsch Defence'],
-    ['d4 d5 c4', "Queen's Gambit"],
+    // Black's openings, shown with your White lines.
+    ['e4 e5 Nf3 f6', 'Damiano Defence', 'b'],
+    ['e4 e5 Nf3 f5', 'Latvian Gambit', 'b'],
+    ['e4 e5 Nf3 d5', 'Elephant Gambit', 'b'],
+    ['e4 e5 Nf3 d6', 'Philidor Defence', 'b'],
+    ['e4 e5 Nf3 d6 d4', 'Philidor Defence', 'b'],
+    ['e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7', 'Philidor, Hanham Variation', 'b'],
+    ['e4 e5 Nf3 Nf6', "Petrov's Defence", 'b'],
+    ['e4 c5', 'Sicilian Defence', 'b'],
+    ['e4 c6', 'Caro-Kann Defence', 'b'],
+    ['e4 d5', 'Scandinavian Defence', 'b'],
+    ['e4 e6', 'French Defence', 'b'],
+    ['e4 g6', 'Modern Defence', 'b'],
+    ['e4 d6', 'Pirc Defence', 'b'],
+    ['e4 d6 d4 Nf6', 'Pirc Defence', 'b'],
+    ['e4 d6 d4 g6', 'Modern Defence', 'b'],
+    ['e4 d6 d4 Nc6', 'Nimzowitsch Defence', 'b'],
+    // White's openings, shown with your Black lines.
+    ['e4 e5 Nf3 Nc6 Bc4', 'Italian Game', 'w'],
+    ['e4 e5 Nf3 Nc6 Bb5', 'Ruy Lopez', 'w'],
+    ['e4 e5 Nf3 Nc6 d4', 'Scotch Game', 'w'],
+    ['e4 e5 Nf3 Nc6 c3', 'Ponziani Opening', 'w'],
+    ['e4 e5 Nf3 Nc6 d3', "King's Knight, 3.d3", 'w'],
+    ['e4 e5 Nf3 Nc6 Nc3 Nf6', 'Four Knights Game', 'w'],
+    ['e4 e5 Nf3 Nc6 Nc3 Nf6 d3', 'Four Knights Game', 'w'],
+    ['e4 e5 Nc3', 'Vienna Game', 'w'],
+    ['e4 e5 Nc3 Nf6 f4', 'Vienna Gambit', 'w'],
+    ['e4 e5 f4', "King's Gambit", 'w'],
+    ['d4 d5 c4', "Queen's Gambit", 'w'],
   ];
 
   let byKey;
   function names() {
     if (byKey) return byKey;
     byKey = new Map();
-    for (const [moves, name] of NAMES) {
+    for (const [moves, name, side] of NAMES) {
       const game = new Core.Chess();
       moves.split(' ').forEach(m => game.move(m));
-      byKey.set(Core.positionKey(game), { name, moves });
+      byKey.set(Core.positionKey(game), { name, moves, side });
     }
     return byKey;
   }
 
-  // lines: [{m, i}] of one colour. Returns branches: {ply, moves, names, count, kids, line}.
+  // Playing moves out is slow on a phone, and the screen is redrawn on every tap, so each
+  // position is worked out once and remembered by the moves that lead to it.
+  const seen = new Map();
+  function replay(moves) {
+    let path = '', fen;
+    return moves.split(' ').map(san => {
+      path = path ? path + ' ' + san : san;
+      let at = seen.get(path);
+      if (!at) {
+        const game = fen ? new Core.Chess(fen) : new Core.Chess();
+        game.move(san);
+        at = { fen: game.fen(), hit: names().get(Core.positionKey(game)) };
+        seen.set(path, at);
+      }
+      fen = at.fen;
+      return { san, path, hit: at.hit };
+    });
+  }
+
+  // The names one line passes through that belong to the other side. A line that becomes a
+  // Modern is not also counted as a Pirc, although both can start 1...d6.
+  function theirNames(moves, you) {
+    const steps = replay(moves);
+    const modern = steps.some(s => s.hit?.name === 'Modern Defence');
+    return steps.map(({ san, path, hit }) => ({ san, path,
+      hit: hit && hit.side !== you && !(modern && hit.name === 'Pirc Defence') ? hit : undefined }));
+  }
+
+  // lines: [{m, i}] of one colour, the one you play (you). Returns branches: {ply, moves, names, count, kids, line}.
   // line is the i of the saved line that stops at the end of the branch.
   // A branch is a run of moves that every line in it shares.
-  function build(lines) {
+  function build(lines, you) {
     const top = { kids: new Map() };
     for (const line of lines) {
-      const game = new Core.Chess(), path = [];
       let node = top;
-      for (const san of line.m.split(' ')) {
-        game.move(san);
-        path.push(san);
+      for (const { san, path, hit } of theirNames(line.m, you)) {
+        const name = hit ? (hit.moves === path ? hit.name : hit.name + ' (by transposition)') : '';
         let next = node.kids.get(san);
         if (!next) {
-          const hit = names().get(Core.positionKey(game));
-          const name = hit && (hit.moves === path.join(' ') ? hit.name : hit.name + ' (by transposition)');
-          next = { san, name, ply: path.length - 1, count: 0, end: false, kids: new Map() };
+          next = { san, name, ply: path.split(' ').length - 1, count: 0, end: false, kids: new Map() };
           node.kids.set(san, next);
         }
+        if (next.name !== name) next.name = ''; // only if every line through here has it
         next.count++;
         node = next;
       }
       node.end = true;
       node.line = line.i;
     }
-    const branch = first => {
+    const branch = (first, above) => {
       const moves = [], found = [];
       let node = first;
       for (;;) {
         moves.push(node.san);
-        if (node.name) found.push(node.name);
+        const name = node.name.replace(' (by transposition)', '');
+        if (name && name !== above) { found.push(node.name); above = name; } // say each opening once
         if (node.end || node.kids.size !== 1) break;
         node = node.kids.values().next().value;
       }
-      return { ply: first.ply, moves, names: found, count: first.count, kids: sorted(node.kids), line: node.end ? node.line : undefined };
+      return { ply: first.ply, moves, names: found, count: first.count, kids: sorted(node.kids, above), line: node.end ? node.line : undefined };
     };
-    const sorted = kids => [...kids.values()].sort((a, b) => b.count - a.count || a.san.localeCompare(b.san)).map(branch);
+    const sorted = (kids, above) => [...kids.values()].sort((a, b) => b.count - a.count || a.san.localeCompare(b.san))
+      .map(kid => branch(kid, above));
     return sorted(top.kids);
+  }
+
+  // The openings you can practise on their own: every name the lines pass through, A to Z,
+  // with the lines under each. A name that covers every line adds nothing to "All openings".
+  // lines: [{m, i}] of one colour, the one you play (you).
+  function openings(lines, you) {
+    const found = new Map();
+    for (const line of lines) {
+      for (const { hit } of theirNames(line.m, you)) {
+        if (!hit) continue;
+        if (!found.has(hit.name)) found.set(hit.name, new Set());
+        found.get(hit.name).add(line.i);
+      }
+    }
+    return [...found].filter(([, ids]) => ids.size < lines.length)
+      .map(([name, ids]) => ({ name, ids: [...ids] })).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   // "3.Nxe5 fxe5", or "3...fxe5 4.Qh5+" when the branch starts with a black move.
@@ -96,6 +138,6 @@
     }).join(' ');
   }
 
-  const api = { NAMES, build, moveText };
+  const api = { NAMES, build, openings, moveText };
   if (typeof module !== 'undefined') module.exports = api; else root.Tree = api;
 })(typeof window !== 'undefined' ? window : globalThis);

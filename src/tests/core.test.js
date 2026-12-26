@@ -89,12 +89,12 @@ test('explain: facts about a move come from the board', () => {
 test('tree: branches, names and transpositions', () => {
   const Tree = require('../site/tree.js');
   const lines = ['e4 e5 Nf3 f6 Nxe5 fxe5', 'e4 e5 Nf3 f6 Nxe5 Qe7', 'e4 d6 d4 e5 Nf3 exd4 Nxd4'].map(m => ({ m }));
-  const [e4] = Tree.build(lines);
-  assert.deepStrictEqual([e4.count, e4.names], [3, ["King's Pawn Opening"]]);
+  const [e4] = Tree.build(lines, 'w');
+  assert.deepStrictEqual([e4.count, e4.names], [3, []]);
   const [open, pirc] = e4.kids;
-  assert.deepStrictEqual(open.names, ['Open Game', "King's Knight Opening", 'Damiano Defence']);
+  assert.deepStrictEqual(open.names, ['Damiano Defence']);
   assert.deepStrictEqual(open.kids.map(k => Tree.moveText(k.moves, k.ply)), ['3...fxe5', '3...Qe7']);
-  assert.deepStrictEqual(pirc.names, ['Pirc Defence', 'Philidor, Exchange Variation (by transposition)']);
+  assert.deepStrictEqual(pirc.names, ['Pirc Defence', 'Philidor Defence (by transposition)']);
 });
 
 test('extra reps: right answers change nothing, a miss counts as in any review', () => {
@@ -172,4 +172,27 @@ test('generated opening lines stop at move 10', async () => {
   assert.strictEqual(new Set((await at(19)).candidates.map(c => c.moves.join())).size, 5); // replies kept
   assert.strictEqual((await at(20)).candidates.length, 1); // just the line itself
   await assert.rejects(at(21), /stop at move 10/);
+});
+
+test('openings lists each named opening with its lines', () => {
+  const Tree = require('../site/tree.js');
+  const got = Tree.openings([{ m: 'e4 e5 Nf3 Nc6 c3 d5', i: 0 }, { m: 'e4 e5 Nc3 Nf6 f4', i: 1 }, { m: 'e4 d6 d4 g6', i: 2 }], 'b');
+  const by = Object.fromEntries(got.map(o => [o.name, o.ids]));
+  assert.deepStrictEqual(by['Ponziani Opening'], [0]);
+  assert.ok(!by['Pirc Defence'] && !by['Modern Defence'], 'your own side\'s openings are left out');
+});
+
+test('a Modern line is not also counted as a Pirc', () => {
+  const Tree = require('../site/tree.js');
+  const lines = [{ m: 'e4 d6 d4 g6 Nc3', i: 0 }, { m: 'e4 d6 d4 Nf6 Nc3', i: 1 }, { m: 'e4 e5 Nf3', i: 2 }];
+  const by = Object.fromEntries(Tree.openings(lines, 'w').map(o => [o.name, o.ids]));
+  assert.deepStrictEqual([by['Pirc Defence'], by['Modern Defence']], [[1], [0]]);
+  const d6 = Tree.build(lines, 'w')[0].kids.find(k => k.moves[0] === 'd6');
+  assert.deepStrictEqual([d6.names, d6.kids.map(k => k.names)], [[], [['Modern Defence'], ['Pirc Defence']]]);
+});
+
+test('ago says how long since a backup', () => {
+  const C = require('../site/core.js'), min = 60000, now = 1e12;
+  assert.deepStrictEqual([0, 1, 59, 60, 1439, 1440, 4320].map(m => C.ago(now - m * min, now)),
+    ['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '23 hours ago', '1 day ago', '3 days ago']);
 });
