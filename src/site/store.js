@@ -1,18 +1,19 @@
 // Saving. On claude.ai the data goes to your private database, so phone and computer
 // share it. Opened as a local file, it stays in this browser only.
 const Store = (() => {
-  let data = { repertoire: null, progress: {}, stats: {}, undo: {} };
+  let data = { repertoire: null, progress: {}, stats: {}, undo: {}, spots: [] };
   let docs = null, database = null, base = '', onChange = () => {}, onStatus = () => {};
   const pending = {}, busy = {};
   // Review history, one document per month so no single one grows forever.
   const LOG = 'log-' + new Date().toISOString().slice(0, 7);
-  const KEYS = ['repertoire', 'progress', 'stats', 'undo', LOG];
+  const KEYS = ['repertoire', 'progress', 'stats', 'undo', 'spots', LOG];
 
   function local() {
     for (const k of KEYS) {
       try { const v = JSON.parse(localStorage.getItem('chessdrill.' + k)); if (v) data[k] = v; } catch (e) {}
     }
     data.repertoire = data.repertoire || [];
+    data.spots = data.spots || [];
     data[LOG] = data[LOG] || [];
     onStatus('Saved on this device only');
     onChange();
@@ -81,7 +82,7 @@ const Store = (() => {
       if (v?.length) logs[k] = [...v];
     }
     return { app: 'chess-drill', version: 1, at: new Date().toISOString(),
-      repertoire: data.repertoire, progress: data.progress, stats: data.stats, logs, notes: await allNotes() };
+      repertoire: data.repertoire, progress: data.progress, stats: data.stats, spots: data.spots || [], logs, notes: await allNotes() };
   }
 
   // Saved move explanations: one document each, so saving one never overwrites another.
@@ -125,8 +126,12 @@ const Store = (() => {
 
   async function restore(b) {
     await save('repertoire', b.repertoire);
-    await save('progress', b.progress);
+    // A backup made before spots has none of their intervals, so keep the ones you have.
+    const kept = Array.isArray(b.spots) ? [] : (data.spots || []).map(Core.spotId).filter(id => data.progress[id]);
+    await save('progress', { ...b.progress, ...Object.fromEntries(kept.map(id => [id, data.progress[id]])) });
     await save('stats', b.stats || {}); // backups made before line stats have none
+    // Backups made before spots leave the ones you have alone.
+    if (Array.isArray(b.spots)) await save('spots', b.spots.filter(Core.validSpot));
     for (const [k, v] of Object.entries(b.logs)) {
       if (!/^log-\d{4}-\d{2}$/.test(k) || !Array.isArray(v)) continue;
       if (docs && !docs[k]) docs[k] = database.doc(base + k);

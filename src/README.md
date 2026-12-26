@@ -68,6 +68,11 @@ key, pasted into the app and kept on the device. The claude.ai version uses clau
 static host and added to a phone home screen. It adds file backup, its own Google Drive sign-in and
 Claude explanations with your own key. Its data is separate from the claude.ai version.
 
+**Spots** (Spots tab): single positions to get right, added by hand. Paste a game, tap the move where you
+went wrong and play what you should have played (or set a position up by playing moves). Each spot has its own
+interval. Any mate counts when the saved move is mate. A clean first try moves on after a second; after a miss
+it waits for you. **Sandbox** works on a spot too. Backups include spots. The code is in `site/spots.js`.
+
 **Switch move** (Drill tab): at your turn, tap it and play the move you would rather make (or, after a miss,
 tap **Use ... instead**). It generates the same lines, and saving carries on the session with them.
 

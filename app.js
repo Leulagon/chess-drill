@@ -126,13 +126,13 @@ addEventListener('pointercancel', e => endDrag(e, true));
 
 // The 64 squares are made once and then updated. Rebuilding them on every move made
 // the pieces flicker, and an animation needs squares that stay put.
-function drawBoard(box, game, onMove, hint, locked, last = []) {
-  const files = color === 'w' ? 'abcdefgh' : 'hgfedcba';
-  const ranks = color === 'w' ? '87654321' : '12345678';
-  if (box.dataset.color !== color) {
+function drawBoard(box, game, onMove, hint, locked, last = [], side = color) {
+  const files = side === 'w' ? 'abcdefgh' : 'hgfedcba';
+  const ranks = side === 'w' ? '87654321' : '12345678';
+  if (box.dataset.color !== side) {
     box.textContent = '';
     for (let i = 0; i < 64; i++) box.appendChild(el('button'));
-    box.dataset.color = color;
+    box.dataset.color = side;
   }
   box.querySelector('.arrow:not(.engine)')?.remove();
   const targets = selected ? game.moves({ square: selected, verbose: true }).map(m => m.to) : [];
@@ -156,18 +156,18 @@ function drawBoard(box, game, onMove, hint, locked, last = []) {
     b.onclick = () => {
       if (justDragged) return;
       if (selected && targets.includes(sq)) { const from = selected; selected = null; onMove(from, sq); }
-      else { selected = movable ? sq : null; drawBoard(box, game, onMove, hint, locked, last); }
+      else { selected = movable ? sq : null; drawBoard(box, game, onMove, hint, locked, last, side); }
     };
   }
-  if (hint) box.appendChild(arrow(hint[0], hint[1]));
+  if (hint) box.appendChild(arrow(hint[0], hint[1], side));
 }
 
 // An arrow from one square to another, drawn over the board (one square = 1 unit).
 // A knight's arrow goes the long way first and then turns 90 degrees.
-function arrow(from, to) {
+function arrow(from, to, side = color) {
   const centre = sq => {
     const x = sq.charCodeAt(0) - 97, y = 8 - Number(sq[1]);
-    return color === 'w' ? [x + 0.5, y + 0.5] : [7.5 - x, 7.5 - y];
+    return side === 'w' ? [x + 0.5, y + 0.5] : [7.5 - x, 7.5 - y];
   };
   const a = centre(from), b = centre(to);
   const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
@@ -405,7 +405,7 @@ function renderDrill() {
       (!!view && !sandbox && !past) || !!explain?.editing, last ? [last.from, last.to] : []);
     $('message').textContent = sandbox ? sandbox.note || 'Sandbox: you move both sides.'
       : view ? (past ? lookingBack(now).replace('Looking back: after', 'After') + '. Try a move.' : lookingBack(now)) : drill.message;
-    $('history').textContent = numbered(now.moves);
+    $('history').textContent = notation(now.moves);
   } else {
     $('history').textContent = '';
     const list = openingList(), sel = $('openingSel');
@@ -451,12 +451,31 @@ function renderDrill() {
 // ---------- looking back ----------
 let view = null; // { previous: bool, n: moves shown } while looking at an earlier position
 
+// A game after these moves, from wherever the drill starts: move one, or a spot's position.
+function replayed(moves) {
+  const game = new Chess(drill?.fen);
+  moves.forEach(m => game.move(m));
+  return game;
+}
+// Half-moves played before that starting position, so that move numbers come out right.
+function pliesBefore() {
+  if (!drill?.fen) return 0;
+  const f = drill.fen.split(' ');
+  return (Number(f[5]) - 1) * 2 + (f[1] === 'b' ? 1 : 0);
+}
+function notation(moves) { // "11. Nb5 Bf5", or "11... Bf5" when Black is first
+  const before = pliesBefore();
+  return moves.map((m, i) => {
+    const ply = before + i;
+    return (ply % 2 ? (i ? '' : (ply + 1) / 2 + '... ') : (ply / 2 + 1) + '. ') + m;
+  }).join(' ');
+}
+
 // The position on the board, and the moves that led to it.
 function shown() {
   if (sandbox) {
-    const moves = sandbox.moves.slice(0, sandbox.n), game = new Chess();
-    moves.forEach(m => game.move(m));
-    return { game, moves };
+    const moves = sandbox.moves.slice(0, sandbox.n);
+    return { game: replayed(moves), moves };
   }
   if (!view) return { game: drill.game, moves: drill.game.history() };
   const moves = (view.previous ? drill.prev : drill.game.history()).slice(0, view.n);
@@ -465,7 +484,10 @@ function shown() {
   return { game, moves };
 }
 
-const moveName = moves => Math.ceil(moves.length / 2) + (moves.length % 2 ? '. ' : '... ') + moves[moves.length - 1];
+const moveName = moves => {
+  const n = pliesBefore() + moves.length;
+  return Math.ceil(n / 2) + (n % 2 ? '. ' : '... ') + moves[moves.length - 1];
+};
 
 function lookingBack(now) {
   const where = view.previous ? ' of the previous line' : '';
@@ -559,7 +581,31 @@ function toggleSandbox() {
   if (enterSandbox()) render();
 }
 
-function exitSandbox() { sandbox = null; selected = null; render(); }
+function exitSandbox() {
+  if (drill?.spot) return drill.leave();
+  sandbox = null; selected = null; render();
+}
+
+// The same sandbox, opened on a spot. It borrows the drill screen and hands it back on exit.
+function spotSandbox(spot, moves) {
+  const back = { drill, color };
+  const leave = () => {
+    Engine.stop(); analysis = null;
+    ({ drill, color } = back);
+    sandbox = advice = null; selected = null; tab = 'spots';
+    closeExplain();
+    render();
+    scrollTo(0, 0);
+  };
+  color = spot.c; tab = 'drill'; selected = null; view = advice = null;
+  clearSwap(); closeExplain();
+  // line, moves and ply only tell the drill screen that something is in progress
+  drill = { spot, leave, fen: spot.fen, line: { c: spot.c, m: '' }, moves: [''], ply: 0, missed: true, game: new Chess(spot.fen) };
+  const n = moves.length;
+  sandbox = { moves: moves.slice(), n, origin: n, anchor: n, run: null, reply: null, note: '' };
+  render();
+  scrollTo(0, 0);
+}
 
 // Stop any line that is playing and return to plain sandbox.
 function stopRun() { sandbox.run = null; sandbox.note = ''; }
@@ -610,6 +656,13 @@ async function playOut(kind) {
   if (!enterSandbox()) return;
   const run = {};
   const saved = new Map(mineLines().flatMap(x => cardsFor(x.l)).map(c => [c.key, c.san]));
+  if (drill.spot) { // on a spot, your saved answer comes first
+    const game = new Chess(drill.spot.fen);
+    for (const san of drill.spot.m) {
+      if (game.turn() === color) saved.set(Core.positionKey(game), san);
+      game.move(san);
+    }
+  }
   const loading = () => kind === 'sf' ? 'Stockfish' : REPLIES[kind] + ' (slow the first time)';
   Object.assign(sandbox, { run, reply: kind, n: sandbox.anchor, note: 'Playing it out against ' + loading() + '…' });
   sandbox.moves = sandbox.moves.slice(0, sandbox.anchor);
@@ -654,10 +707,8 @@ function renderReplies() {
   if ($('replies').hidden) return;
   // Replies start from the position you set up, not from wherever a played line has got to.
   let game;
-  if (sandbox) {
-    game = new Chess();
-    sandbox.moves.slice(0, sandbox.anchor).forEach(m => game.move(m));
-  } else game = new Chess(explain.fen);
+  if (sandbox) game = replayed(sandbox.moves.slice(0, sandbox.anchor));
+  else game = new Chess(explain.fen);
   const fen = game.fen();
   const theirTurn = game.turn() !== color && !game.game_over();
   // On your turn the first move of a line is yours, so nothing is shown until you ask.
@@ -768,8 +819,7 @@ async function askExplain() {
   const now = shown();
   if (!now.moves.length) return;
   holdLine();
-  const earlier = new Chess();
-  now.moves.slice(0, -1).forEach(m => earlier.move(m));
+  const earlier = replayed(now.moves.slice(0, -1));
   const san = now.moves[now.moves.length - 1];
   const position = color + '|' + Core.positionKey(earlier) + '|' + san;
   const id = Core.hash(position).padStart(8, '0');
@@ -782,7 +832,7 @@ async function askExplain() {
   writing.set(id, card);
   // Everything the question needs is noted now, because you may move on while it is written.
   const request = {
-    learner: color, mover: earlier.turn(), moveName: card.move, history: numbered(now.moves),
+    learner: color, mover: earlier.turn(), moveName: card.move, history: notation(now.moves),
     beforeFen: earlier.fen(), afterFen: now.game.fen(), san
   };
   try { await writeExplanation(id, card, request); }
@@ -1348,7 +1398,7 @@ $('restoreBtn').onclick = () => withDrive($('restoreBtn'), 'restore', async () =
   const box = $('backups');
   box.textContent = '';
   const files = await cloud.list();
-  driveNote(files.length ? 'Pick a backup. It replaces your lines and intervals.' : 'No backups found in Drive.');
+  driveNote(files.length ? 'Pick a backup. It replaces your lines, spots and intervals.' : 'No backups found in Drive.');
   for (const file of files) {
     const b = el('button', backupLabel(file, Date.now()), 'backup');
     b.onclick = () => {
@@ -1370,20 +1420,22 @@ function show(name) { tab = name; selected = null; render(); }
 
 function render() {
   if (!ready) return;
-  for (const t of ['drill', 'lines', 'add']) {
+  for (const t of ['drill', 'lines', 'add', 'spots']) {
     $(t).hidden = t !== tab;
     $('tab-' + t).setAttribute('aria-pressed', t === tab);
   }
   $('cw').setAttribute('aria-pressed', color === 'w');
   $('cb').setAttribute('aria-pressed', color === 'b');
-  $('empty').hidden = lines().length > 0;
-  const focus = tab === 'drill' && !!drill?.line; // while drilling, the board takes over the screen
+  $('empty').hidden = lines().length > 0 || tab === 'spots';
+  $('colors').hidden = tab === 'spots'; // each spot has its own side
+  const focus = (tab === 'drill' && !!drill?.line) || (tab === 'spots' && Spots.open()); // while drilling, the board takes over the screen
   if (focus && !document.body.classList.contains('focus')) scrollTo(0, 0);
   document.body.classList.toggle('focus', focus);
   document.body.classList.toggle('treeview', tab === 'lines'); // keeps White/Black in reach on a long tree
   $('drive').hidden = focus;
   if (tab === 'drill') renderDrill();
   if (tab === 'lines') renderList();
+  if (tab === 'spots') Spots.render();
   if (tab === 'add') { drawBoard($('editBoard'), editor.game, editorMove); renderUndo(); }
 }
 
@@ -1397,7 +1449,7 @@ function setColor(c) {
 
 $('cw').onclick = () => setColor('w');
 $('cb').onclick = () => setColor('b');
-for (const t of ['drill', 'lines', 'add']) $('tab-' + t).onclick = () => show(t);
+for (const t of ['drill', 'lines', 'add', 'spots']) $('tab-' + t).onclick = () => show(t);
 $('dueBtn').onclick = () => startSession(false);
 $('allBtn').onclick = () => startSession(true);
 $('randomBtn').onclick = () => startPractice('random', shuffled(drillLines().map(x => x.l)));
@@ -1467,7 +1519,7 @@ $('exportBtn').onclick = async () => {
 // Outside claude.ai you can also keep backups as files, which works with no connection.
 // The format is the same as the Drive backup, so either version can restore the other's.
 function fileBackups() {
-  $('driveHelp').textContent = 'A backup holds your lines, intervals and explanations. Restoring replaces what is on this device.';
+  $('driveHelp').textContent = 'A backup holds your lines, spots, intervals and explanations. Restoring replaces what is on this device.';
   $('fileRow').hidden = false;
   $('saveFileBtn').onclick = async () => {
     if (!lines().length) return driveNote('Nothing to back up yet.');
@@ -1489,7 +1541,7 @@ function fileBackups() {
     if (!file) return;
     try {
       const backup = Backup.check(await file.text());
-      if (lines().length && !confirm('Replace your lines and intervals on this device with ' + file.name + '?')) return;
+      if (lines().length && !confirm('Replace your lines, spots and intervals on this device with ' + file.name + '?')) return;
       const notes = await Store.restore(backup);
       clearSwap(); drill = null; loadEditor([], null);
       driveNote('Restored ' + backup.repertoire.length + ' lines and ' + Object.keys(backup.progress).length + ' intervals' + (notes ? ', plus ' + notes + ' explanations.' : '.'));

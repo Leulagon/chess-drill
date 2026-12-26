@@ -193,6 +193,18 @@
     return n < 1 ? 'just now' : n + ' ' + unit + (n === 1 ? '' : 's') + ' ago';
   }
 
-  const api = { ago, Chess, positionKey, hash, parseMoves, parseGames, cardsFor, changedCards, conflicts, addLine, isDue, grade, practiceGrade, lineStatus, addRun, recentRuns, weakLines, numbered };
+  // ---------- spots ----------
+  // One position to solve: { c: side to move, fen, m: [your move, their reply, your move…], note }.
+  // It has one schedule of its own, kept apart from the openings.
+  const spotId = spot => hash('spot' + spot.c + positionKey(new Chess(spot.fen)));
+  // The saved move, another first move listed as just as good, or any mate where the saved move is mate.
+  const spotAccepts = (want, san, also = []) => san === want || also.includes(san) || (want.endsWith('#') && san.endsWith('#'));
+  function validSpot(s) {
+    if (!s || (s.c !== 'w' && s.c !== 'b') || typeof s.fen !== 'string' || !Array.isArray(s.m) || !s.m.length) return false;
+    const game = new Chess();
+    return game.load(s.fen) && game.turn() === s.c && s.m.every(san => typeof san === 'string' && game.move(san));
+  }
+
+  const api = { spotId, spotAccepts, validSpot, ago, Chess, positionKey, hash, parseMoves, parseGames, cardsFor, changedCards, conflicts, addLine, isDue, grade, practiceGrade, lineStatus, addRun, recentRuns, weakLines, numbered };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

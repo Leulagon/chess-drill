@@ -196,3 +196,13 @@ test('ago says how long since a backup', () => {
   assert.deepStrictEqual([0, 1, 59, 60, 1439, 1440, 4320].map(m => C.ago(now - m * min, now)),
     ['just now', '1 minute ago', '59 minutes ago', '1 hour ago', '23 hours ago', '1 day ago', '3 days ago']);
 });
+
+test('spots: their own schedule id, any mate counts, bad ones are refused', () => {
+  const C = require('../site/core.js');
+  const fen = new C.Chess().fen();
+  const spot = { c: 'w', fen, m: ['e4'] };
+  assert.notStrictEqual(C.spotId(spot), C.cardsFor({ c: 'w', m: 'e4' })[0].id);
+  assert.deepStrictEqual([C.spotAccepts('Qxc7#', 'Qc5#'), C.spotAccepts('Qxc7#', 'Qc5+'), C.spotAccepts('Nb5', 'Nb5'), C.spotAccepts('Nb5', 'Qd8#')], [true, false, true, false]);
+  assert.strictEqual(C.spotAccepts('Rad1+', 'Rfd1+', ['Rfd1+']), true);
+  assert.deepStrictEqual([spot, { c: 'b', fen, m: ['e4'] }, { c: 'w', fen: 'x', m: ['e4'] }, { c: 'w', fen, m: ['e5'] }, null].map(C.validSpot), [true, false, false, false, false]);
+});

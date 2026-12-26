@@ -35,6 +35,15 @@ textarea{width:100%;background:var(--card);border:1px solid var(--line);border-r
 .pick .fold{flex:none;width:40px;padding:0}.pick .fold:disabled{visibility:hidden}
 .pick .choose[aria-pressed=true] .muted{color:inherit}
 .pick .choose{flex:1;min-width:0;text-align:left;font-size:14px;overflow-wrap:anywhere}
+.top{display:flex;align-items:center;gap:8px;margin:6px 0}.top p{flex:1;margin:0}.top button{padding:4px 14px}
+.spot{display:flex;gap:6px;margin-bottom:8px}.spot .choose{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}.spot strong,.spot span{display:block}.spot .drop{flex:none}
+#spotChips{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}#spotChips button{padding:4px 7px;font-size:14px}
+#spotNote{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;font-size:16px}
+#spotVerdict{margin:8px 0 0;padding:8px 10px;border-radius:8px;border:1px solid var(--line);border-left:4px solid var(--muted);font-size:14px}
+#spotVerdict.ok{border-left-color:var(--accent)}#spotVerdict.no{border-left-color:#c0392b}
+#spotLine,#spotAfter{white-space:pre-line;overflow-wrap:anywhere}
+.focus #spotStage .top,.focus #spotRunBox,.focus #spotAddBox,.focus #pasteBox{padding-left:8px;padding-right:8px}
+#spotHome .row>button{white-space:nowrap;padding-left:6px;padding-right:6px}
 #genElo{font:inherit;padding:8px;border-radius:8px;background:var(--bg);color:inherit;border:1px solid var(--line)}
 .cand{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .cand input{width:22px;height:22px;flex:none}.cand span{display:block;overflow-wrap:anywhere}
@@ -101,7 +110,7 @@ a{color:inherit}
   <div id="status">Loading…</div>
   <div id="app" hidden>
     <div id="colors" class="row"><button id="cw">White</button><button id="cb">Black</button></div>
-    <div class="row"><button id="tab-drill">Drill</button><button id="tab-lines">Lines</button><button id="tab-add">Add</button></div>
+    <div class="row"><button id="tab-drill">Drill</button><button id="tab-lines">Lines</button><button id="tab-add">Add</button><button id="tab-spots">Spots</button></div>
     <div id="empty"><p>Your repertoire is empty.</p><button id="seedBtn">Load my starter lines</button></div>
 
     <section id="drill">
@@ -161,11 +170,39 @@ a{color:inherit}
       <div class="row"><button id="importBtn">Import pasted PGN</button></div>
       <p id="importNote" class="muted"></p>
     </section>
+    <section id="spots" hidden>
+      <div id="spotHome">
+        <p id="spotCount"></p>
+        <div class="row"><button id="spotDue">Review due</button><button id="spotAll">Practice all</button><button id="spotNew">Add spot</button></div>
+        <div id="spotList"></div>
+      </div>
+      <div id="spotStage" hidden>
+        <div class="top"><p id="spotMessage" role="status"></p><button id="spotStop">Done</button></div>
+        <div id="pasteBox"><textarea id="spotPgn" aria-label="Game to take spots from" placeholder="Paste a game (PGN) here"></textarea><div class="row"><button id="spotLoad">Load game</button></div></div>
+        <div id="spotBoard" class="board"></div>
+        <div id="spotAddBox">
+          <div id="spotSteps" class="row"><button id="spotPrev">◀ Back</button><button id="spotNext">Forward ▶</button></div>
+          <div class="row"><button id="spotHere">The spot is here</button></div>
+          <div id="spotChips"></div>
+          <div id="spotAnswer">
+            <p id="spotLine"></p>
+            <div class="row"><button id="spotUndo">Undo</button><button id="spotBest">Play Stockfish's move</button></div>
+            <input id="spotNote" aria-label="Note" placeholder="Note, e.g. pinned queen (optional)" maxlength="120">
+            <div class="row"><button id="spotSave">Save spot</button></div>
+          </div>
+        </div>
+        <div id="spotRunBox">
+          <p id="spotVerdict" role="status" hidden></p>
+          <div class="row"><button id="spotPrevious">◀ Back</button><button id="spotShow">Show me</button><button id="spotSandbox">Sandbox</button><button id="spotAgain">Next spot</button></div>
+          <p id="spotAfter"></p>
+        </div>
+      </div>
+    </section>
     <section id="drive">
       <h2 id="driveTitle" style="font-size:17px">Google Drive backup</h2>
       <input type="file" id="restoreFile" accept=".json,application/json" aria-label="Backup file" hidden>
       <div class="row"><button id="backupBtn">Back up</button><button id="restoreBtn">Restore</button></div>
-      <p id="driveHelp" class="muted">Back up saves your lines, intervals and explanations.</p>
+      <p id="driveHelp" class="muted">Back up saves your lines, spots, intervals and explanations.</p>
       <p id="driveNote" class="muted" role="status"></p>
       <div id="backups"></div>
       <div id="clientBox" class="row" hidden><input id="clientId" aria-label="Google client ID" placeholder="Google client ID" autocapitalize="off" autocorrect="off" spellcheck="false"><button id="clientSave">Save ID</button></div>
@@ -187,6 +224,7 @@ a{color:inherit}
 <script src="engine.js"></script>
 <script src="maia.js"></script>
 <script src="explain.js"></script>
+<script src="spots.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
