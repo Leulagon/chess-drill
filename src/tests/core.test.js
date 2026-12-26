@@ -206,3 +206,9 @@ test('spots: their own schedule id, any mate counts, bad ones are refused', () =
   assert.strictEqual(C.spotAccepts('Rad1+', 'Rfd1+', ['Rfd1+']), true);
   assert.deepStrictEqual([spot, { c: 'b', fen, m: ['e4'] }, { c: 'w', fen: 'x', m: ['e4'] }, { c: 'w', fen, m: ['e5'] }, null].map(C.validSpot), [true, false, false, false, false]);
 });
+
+test("1.e3 lines can be practised as the Van 't Kruijs", () => {
+  const Tree = require('../site/tree.js');
+  const lines = [{ m: 'e3 e5 d4 exd4', i: 0 }, { m: 'e4 e5 Nf3 Nc6', i: 1 }];
+  assert.deepEqual(Tree.openings(lines, 'b').find(o => o.name === "Van 't Kruijs Opening").ids, [0]);
+});

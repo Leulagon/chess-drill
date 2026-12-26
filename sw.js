@@ -31,7 +31,7 @@ const FILES = {
  "spots.js": "a0e91aacb0a8",
  "stockfish-license.txt": "0b383d5a63da",
  "store.js": "23c413da75ef",
- "tree.js": "24f0f59e277d"
+ "tree.js": "0d4379c9c4bc"
 }; // { path: hash }
 const CACHE = 'chess-drill';
 const key = path => new URL(path + '?v=' + FILES[path], self.registration.scope).href;

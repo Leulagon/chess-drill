@@ -34,6 +34,7 @@
     ['e4 e5 Nc3 Nf6 f4', 'Vienna Gambit', 'w'],
     ['e4 e5 f4', "King's Gambit", 'w'],
     ['d4 d5 c4', "Queen's Gambit", 'w'],
+    ['e3', "Van 't Kruijs Opening", 'w'],
   ];
 
   let byKey;
