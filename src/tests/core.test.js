@@ -222,3 +222,16 @@ test('lines longer than move 8 are cut, and ones that become the same are merged
   const short = [{ c: 'w', m: 'e4 e5 Nf3' }];
   assert.strictEqual(C.capLines(short), short);
 });
+
+test('the opening name is the most exact one reached so far', () => {
+  const Tree = require('../site/tree.js');
+  const at = m => Tree.nameAt(m ? m.split(' ') : []);
+  assert.strictEqual(at(''), '');
+  assert.strictEqual(at('e4'), "King's Pawn Game");
+  assert.strictEqual(at('e4 e5 Nf3'), "King's Knight Opening");
+  assert.match(at('e4 e5 Nf3 f6 Nxe5 fxe5'), /Damiano Defense/);
+  assert.match(at('e4 e5 Nf3 Nc6 c3 d5 Qa4 f6'), /^Ponziani Opening: /);
+  assert.strictEqual(at('e4 e5 Nc3 Nf6 f4 d5 h3 h6'), at('e4 e5 Nc3 Nf6 f4 d5')); // past the book, the last name stays
+  assert.match(at('Nf3 Nc6 e4 e5'), /King's Knight/); // another move order
+  assert.ok(!Tree.openings([{ m: 'e4 e5 Nf3', i: 0 }, { m: 'e3 e5', i: 1 }], 'b').some(o => o.name === 'Open Game'));
+});

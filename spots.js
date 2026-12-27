@@ -5,7 +5,7 @@ const Spots = (() => {
   let add = null;   // { moves, n, side, game loaded?, answer: {start, played, moves} | null, note }
   let run = null;   // the spot being drilled
   let wired = false, armed = null, said = '', moveOn = null; // moveOn: the pause after a clean solve
-  const CLEAN_PAUSE_MS = 1000;
+  const CLEAN_PAUSE_MS = 1000, MATE_MS = 1500;
 
   const all = () => Store.get().spots || [];
   const due = s => Core.isDue(Store.get().progress, Core.spotId(s), Date.now());
@@ -173,10 +173,10 @@ const Spots = (() => {
   function next() {
     clearTimeout(moveOn);
     if (!run) return;
-    if (run.solved) run.past.push({ spot: run.spot, game: run.game });
+    if (run.solved) run.past.push({ spot: run.spot, game: run.game, off: run.off });
     const spot = run.queue.shift();
     if (!spot) { run = null; return render(); }
-    Object.assign(run, { spot, game: new Core.Chess(spot.fen), ply: 0, missed: false, hint: null, solved: false, busy: false, verdict: null, peeked: false });
+    Object.assign(run, { spot, game: new Core.Chess(spot.fen), ply: 0, off: false, left: 0, missed: false, hint: null, solved: false, busy: false, verdict: null, peeked: false });
     selected = null;
     render();
   }
@@ -193,8 +193,16 @@ const Spots = (() => {
   function miss() {
     if (!run.missed) grade(false);
     run.missed = true;
+    if (run.off) return void mateHint(run); // the saved line no longer applies
     const want = run.game.moves({ verbose: true }).find(m => m.san === run.spot.m[run.ply]);
     run.hint = [want.from, want.to];
+  }
+
+  async function mateHint(r) {
+    const fen = r.game.fen(), uci = (await search(fen, 1, MATE_MS))?.[0]?.pv[0];
+    if (run !== r || !uci || r.game.fen() !== fen) return;
+    r.hint = [uci.slice(0, 2), uci.slice(2, 4)];
+    render();
   }
 
   function solved() {
@@ -205,17 +213,27 @@ const Spots = (() => {
     else if (!run.failed.has(run.spot)) { run.failed.add(run.spot); run.queue.push(run.spot); run.total++; } // once more at the end
   }
 
+  // A spot whose saved line ends in mate is about mating, so any mate that is as fast counts.
+  const isMateSpot = s => s.m[s.m.length - 1].endsWith('#');
+  const uciOf = m => m.from + m.to + (m.promotion || '');
+
   function tryMove(from, to) {
     const r = run;
     if (r.busy || r.solved) return;
     const probe = new Core.Chess(r.game.fen()), played = probe.move({ from, to, promotion: 'q' });
     if (!played) return;
-    if (!Core.spotAccepts(r.spot.m[r.ply], played.san, r.ply ? [] : r.spot.also)) {
+    const mate = isMateSpot(r.spot), want = r.spot.m[r.ply], last = r.spot.m.length - r.ply <= 1;
+    // Before the last move of a mate, another move has no saved reply, so Stockfish takes over.
+    const saved = !r.off && (mate && !last ? played.san === want : Core.spotAccepts(want, played.san, r.ply ? [] : r.spot.also));
+    if (!saved && !(mate && played.san.endsWith('#'))) {
+      const left = r.off ? r.left : Math.ceil((r.spot.m.length - r.ply) / 2); // your moves to mate
+      if (mate && left > 1) return void checkMate(r, played, left);
       miss();
-      judge(r, r.game.fen(), played);
+      if (mate) r.verdict = { text: played.san + ' is not mate.', kind: 'no' };
+      else judge(r, r.game.fen(), played);
       return render();
     }
-    r.game.move(played.san); r.ply++; r.hint = null; selected = null;
+    r.game.move(played.san); r.ply++; r.hint = null; r.verdict = null; selected = null;
     if (r.ply >= r.spot.m.length || r.game.game_over()) { solved(); return render(); }
     r.busy = true; render();
     setTimeout(() => {
@@ -223,6 +241,35 @@ const Spots = (() => {
       const reply = r.game.move(r.spot.m[r.ply++]);
       r.busy = false; render(); slide($('spotBoard'), reply);
     }, 300);
+  }
+
+  // Does this other move still mate within the moves you have left? If so, play on from it.
+  async function checkMate(r, played, left) {
+    const fen = r.game.fen();
+    r.game.move(played.san); r.busy = true; r.hint = null; selected = null;
+    r.verdict = { text: 'Checking ' + played.san + '…', kind: '' };
+    render();
+    const line = (await search(fen, 1, MATE_MS, uciOf(played)))?.[0];
+    if (run !== r) return;
+    const mates = line?.type === 'mate' && line.value > 0;
+    let reply = null;
+    if (mates && line.value <= left) {
+      reply = line.pv[1] || (await search(r.game.fen(), 1, MATE_MS))?.[0]?.pv[0];
+      if (run !== r) return;
+    }
+    r.busy = false;
+    if (reply) {
+      r.off = true; r.left = left - 1; r.ply += 2; r.verdict = null;
+      const moved = r.game.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] });
+      render(); return slide($('spotBoard'), moved);
+    }
+    r.game.undo();
+    if (!line || (mates && line.value <= left)) r.verdict = { text: 'Stockfish could not check ' + played.san + '. Try again.', kind: '' };
+    else {
+      miss();
+      r.verdict = { text: played.san + (mates ? ' mates in ' + line.value + ', but there is a mate in ' + left + '.' : ' does not force mate in ' + left + '.'), kind: 'no' };
+    }
+    render();
   }
 
   async function judge(r, fen, played) {
@@ -276,7 +323,7 @@ const Spots = (() => {
     $('spotAgain').hidden = !done;
     $('spotAgain').textContent = looking || run.queue.length ? 'Next spot' : 'Finish';
     $('spotAfter').textContent = done
-      ? [numberedFrom(s.fen, s.m), s.played && s.played !== s.m[0] ? 'In the game you played ' + s.played + '.' : '', s.note].filter(Boolean).join('\n')
+      ? [shown.off ? 'Your mate: ' + numberedFrom(s.fen, shown.game.history()) + '\nSaved line: ' + numberedFrom(s.fen, s.m) : numberedFrom(s.fen, s.m), s.played && s.played !== s.m[0] ? 'In the game you played ' + s.played + '.' : '', s.note].filter(Boolean).join('\n')
       : '';
   }
 

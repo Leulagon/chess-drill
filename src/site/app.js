@@ -395,6 +395,13 @@ function renderDrill() {
   $('switch').hidden = !swap;
   document.body.classList.toggle('swapping', !!swap);
   renderVerdict();
+  // Folded away until you want it, and only ever names what has been played, so it gives nothing away.
+  const named = !!playing && !swap && !drill.spot;
+  $('openingName').hidden = !named;
+  if (named) {
+    const moves = shown().moves;
+    $('openingText').textContent = Tree.nameAt(moves) || (moves.length ? 'No name for this one' : 'No moves yet');
+  }
   if (swap) return renderSwap();
   if (playing) {
     const now = shown();

@@ -2,6 +2,7 @@
 // Names are matched by position, so a different move order still gets the right name.
 (function (root) {
   const Core = root.Core || require('./core.js');
+  const BOOK = root.BOOK || (typeof require === 'function' ? require('./openings.js') : {}); // detailed names
   // Each opening is listed under the side that chooses it, so that you are only shown the
   // ones your opponent can play against you. Setups of your own are left out.
   const NAMES = [
@@ -35,19 +36,27 @@
     ['e4 e5 f4', "King's Gambit", 'w'],
     ['d4 d5 c4', "Queen's Gambit", 'w'],
     ['e3', "Van 't Kruijs Opening", 'w'],
+    ['b3', 'Nimzowitsch-Larsen Attack', 'w'],
   ];
 
-  let byKey;
+  // Broad names, only for saying what is on the board. They are too wide to practise by.
+  const GENERAL = [
+    ['e4', "King's Pawn Opening"],
+    ['e4 e5', 'Open Game'],
+    ['e4 e5 Nf3', "King's Knight Opening"],
+    ['d4', "Queen's Pawn Opening"],
+  ];
+
+  const keyAfter = moves => {
+    const game = new Core.Chess();
+    moves.split(' ').forEach(m => game.move(m));
+    return Core.positionKey(game);
+  };
+  let byKey, general;
   function names() {
-    if (byKey) return byKey;
-    byKey = new Map();
-    for (const [moves, name, side] of NAMES) {
-      const game = new Core.Chess();
-      moves.split(' ').forEach(m => game.move(m));
-      byKey.set(Core.positionKey(game), { name, moves, side });
-    }
-    return byKey;
+    return byKey || (byKey = new Map(NAMES.map(([moves, name, side]) => [keyAfter(moves), { name, moves, side }])));
   }
+  const broad = () => general || (general = new Map(GENERAL.map(([moves, name]) => [keyAfter(moves), name])));
 
   // Playing moves out is slow on a phone, and the screen is redrawn on every tap, so each
   // position is worked out once and remembered by the moves that lead to it.
@@ -60,12 +69,20 @@
       if (!at) {
         const game = fen ? new Core.Chess(fen) : new Core.Chess();
         game.move(san);
-        at = { fen: game.fen(), hit: names().get(Core.positionKey(game)) };
+        const key = Core.positionKey(game);
+        at = { fen: game.fen(), hit: names().get(key), general: broad().get(key), book: BOOK[Core.hash(key)] };
         seen.set(path, at);
       }
       fen = at.fen;
-      return { san, path, hit: at.hit };
+      return { san, path, hit: at.hit, general: at.general, book: at.book };
     });
+  }
+
+  // The most exact name among the positions these moves pass through, or ''.
+  function nameAt(moves) {
+    let name = '';
+    if (moves.length) for (const s of replay(moves.join(' '))) name = s.book || s.hit?.name || s.general || name;
+    return name;
   }
 
   // The names one line passes through that belong to the other side. A line that becomes a
@@ -139,6 +156,6 @@
     }).join(' ');
   }
 
-  const api = { NAMES, build, openings, moveText };
+  const api = { NAMES, build, openings, moveText, nameAt };
   if (typeof module !== 'undefined') module.exports = api; else root.Tree = api;
 })(typeof window !== 'undefined' ? window : globalThis);

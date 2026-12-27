@@ -67,7 +67,8 @@ textarea{width:100%;background:var(--card);border:1px solid var(--line);border-r
 /* While a line is being drilled, the board gets the screen: edge to edge, and as tall as fits above the buttons. */
 .focus main{max-width:clamp(300px,calc(100vh - 180px),640px);max-width:clamp(300px,calc(100svh - 180px),640px);padding:0 0 12px}
 .focus h1,.focus #status.ok,.focus #app>.row,.focus #empty,.focus #credits{display:none}
-.focus #status,.focus #topRow,.focus #replyNote,.focus #drill .row,.focus #explain,.focus #engine,.focus #history{padding-left:8px;padding-right:8px}
+#openingName{margin:6px 0}#openingName summary{cursor:pointer;color:var(--muted);font-size:13px}#openingText{margin:4px 0;font-weight:600}
+.focus #openingName,.focus #status,.focus #topRow,.focus #replyNote,.focus #drill .row,.focus #explain,.focus #engine,.focus #history{padding-left:8px;padding-right:8px}
 .sq.light.last{background-color:#f6ef8e}.sq.dark.last{background-color:#bbca45}
 #explainText{white-space:pre-line;margin:0}#explainNote{margin:4px 0}#explainEdit{min-height:140px}
 .sq{border:0;border-radius:0;padding:0;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
@@ -118,6 +119,7 @@ a{color:inherit}
       <div id="evalBar" role="img" hidden><i id="evalFill"></i><span id="evalText"></span></div>
       <div id="board" class="board"></div>
       <p id="verdict" role="status" hidden></p>
+      <details id="openingName" hidden><summary>Opening name</summary><p id="openingText"></p></details>
       <select id="openingSel" aria-label="Opening to practice"></select>
       <div id="drillStart" class="row"><button id="dueBtn">Review due</button><button id="allBtn">Practice all</button><button id="randomBtn">Random</button><button id="weakBtn">Weak lines</button></div>
       <div id="pickTree" hidden></div>
@@ -217,6 +219,7 @@ a{color:inherit}
 <script src="fsrs.js"></script>
 <script src="core.js"></script>
 <script src="build.js"></script>
+<script src="openings.js"></script>
 <script src="tree.js"></script>
 <script src="seed.js"></script>
 <script src="store.js"></script>

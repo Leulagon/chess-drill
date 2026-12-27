@@ -70,8 +70,13 @@ Claude explanations with your own key. Its data is separate from the claude.ai v
 
 **Spots** (Spots tab): single positions to get right, added by hand. Paste a game, tap the move where you
 went wrong and play what you should have played (or set a position up by playing moves). Each spot has its own
-interval. Any mate counts when the saved move is mate. A clean first try moves on after a second; after a miss
+interval. When the saved line ends in mate, any move that still
+forces mate in as few moves or fewer counts, checked by Stockfish. A clean first try moves on after a second; after a miss
 it waits for you. **Sandbox** works on a spot too. Backups include spots. The code is in `site/spots.js`.
+
+**Opening name** (Drill tab, while drilling an opening): folded away until tapped. Detailed names come from
+Lichess's [chess-openings](https://github.com/lichess-org/chess-openings) list (CC0), matched by position and
+stored in `site/openings.js`. To refresh it: `node tools/openings.js <folder holding a.tsv to e.tsv>`.
 
 **Switch move** (Drill tab): at your turn, tap it and play the move you would rather make (or, after a miss,
 tap **Use ... instead**). It generates the same lines, and saving carries on the session with them.
