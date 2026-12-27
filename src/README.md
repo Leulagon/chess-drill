@@ -51,7 +51,7 @@ Both follow the extra-reps rule above.
 
 **Generate lines** (Add tab): stop right after the move you want to play. It takes the top five replies
 from Maia and from Stockfish, plays each out for four more of your moves, and shows the cost of your
-move. Untick any you do not want, then save. Lines stop at move 10, since these are opening lines (`OPENING_PLIES` in `site/build.js`).
+move. Untick any you do not want, then save. Lines stop at move 8, since these are opening lines (`OPENING_PLIES` in `site/core.js`). This also applies to imported and hand-saved lines. Saved lines that are longer are cut on the next open, after a full copy is kept under `backup-before-move8`.
 Saved lines that play something else there are cut back,
 and the save can be undone. The logic is in `site/build.js`.
 

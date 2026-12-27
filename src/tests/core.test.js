@@ -157,21 +157,21 @@ test('a tried move is acceptable within 5 points of winning chances', async () =
   assert.strictEqual((await judge(900, 700)).ok, true);  // 2 pawns, but still winning easily
 });
 
-test('generated opening lines stop at move 10', async () => {
+test('generated opening lines stop at move 8', async () => {
   const B = require('../site/build.js'), Chess = C.Chess;
   const legal = fen => new Chess(fen).moves({ verbose: true }).map(m => m.from + m.to);
   const search = async (fen, n) => legal(fen).slice(0, n).map(uci => ({ type: 'cp', value: 30, pv: [uci] }));
   const maia = async () => null;
-  // A real opening, long enough to run past move 10.
+  // A real opening, long enough to run past move 8.
   const opening = n => C.parseMoves('e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7 Nbd2').moves.slice(0, n);
   const at = n => B.build({ moves: opening(n), lines: [], rating: 1100, search, maia });
-  for (const n of [15, 17, 19, 20]) {
+  for (const n of [11, 13, 15, 16]) {
     const r = await at(n);
-    for (const c of r.candidates) assert.ok(c.moves.length <= 20 && c.moves.length >= n, n + ': ' + c.moves.length);
+    for (const c of r.candidates) assert.ok(c.moves.length <= 16 && c.moves.length >= n, n + ': ' + c.moves.length);
   }
-  assert.strictEqual(new Set((await at(19)).candidates.map(c => c.moves.join())).size, 5); // replies kept
-  assert.strictEqual((await at(20)).candidates.length, 1); // just the line itself
-  await assert.rejects(at(21), /stop at move 10/);
+  assert.strictEqual(new Set((await at(15)).candidates.map(c => c.moves.join())).size, 5); // replies kept
+  assert.strictEqual((await at(16)).candidates.length, 1); // just the line itself
+  await assert.rejects(at(17), /stop at move 8/);
 });
 
 test('openings lists each named opening with its lines', () => {
@@ -211,4 +211,14 @@ test("1.e3 lines can be practised as the Van 't Kruijs", () => {
   const Tree = require('../site/tree.js');
   const lines = [{ m: 'e3 e5 d4 exd4', i: 0 }, { m: 'e4 e5 Nf3 Nc6', i: 1 }];
   assert.deepEqual(Tree.openings(lines, 'b').find(o => o.name === "Van 't Kruijs Opening").ids, [0]);
+});
+
+test('lines longer than move 8 are cut, and ones that become the same are merged', () => {
+  const stem = 'e4 d6 d4 g6 Nc3 Bg7 Be3 c6 Qd2 Nd7 Nf3 b5 a3 Ngf6';
+  const white = [{ c: 'w', m: stem + ' Bh6 O-O Bxg7' }, { c: 'w', m: stem + ' Bh6 Qa5 Nh3' }];
+  assert.deepStrictEqual(C.capLines(white), [{ c: 'w', m: stem + ' Bh6' }]);
+  const black = [{ c: 'b', m: 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3' }];
+  assert.strictEqual(C.capLines(black)[0].m.split(' ').length, 16);
+  const short = [{ c: 'w', m: 'e4 e5 Nf3' }];
+  assert.strictEqual(C.capLines(short), short);
 });

@@ -5,7 +5,6 @@
   const Core = root.Core || require('./core.js');
   const REPLIES = 5;        // taken from each of Maia and Stockfish
   const MY_MOVES_AFTER = 4; // your moves in each line after their reply
-  const OPENING_PLIES = 20; // opening lines stop at move 10
   const DEEP_MS = 1500, QUICK_MS = 400, JUDGE_MS = 700;
   // A move is acceptable if it costs less than this many points of winning chances (out of 100).
   // From a level position that is about half a pawn; when one side is far ahead it allows more.
@@ -38,7 +37,7 @@
     return { ok: chance(top) - chance(own) < ACCEPTABLE, top, own, cost: top - own, best: best.pv[0] };
   }
 
-  async function build({ moves, lines, rating, search, maia, progress = () => {}, cancelled = () => false, maxPly = OPENING_PLIES }) {
+  async function build({ moves, lines, rating, search, maia, progress = () => {}, cancelled = () => false, maxPly = Core.OPENING_PLIES }) {
     if (moves.length > maxPly) throw new Error('Opening lines stop at move ' + maxPly / 2 + '. Undo back to an earlier move.');
     const color = moves.length % 2 ? 'w' : 'b';
     const stop = () => { if (cancelled()) throw new Error('cancelled'); };

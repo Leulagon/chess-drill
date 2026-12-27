@@ -3,10 +3,10 @@
 const FILES = {
  "app.js": "eb167b1f159a",
  "backup.js": "f60b547cb270",
- "build.js": "d82ef2a1c32a",
+ "build.js": "d38c9ad83029",
  "chess.js": "1a6803b787dc",
  "claude-api.js": "d18f327d4b5d",
- "core.js": "dfeb0214be9a",
+ "core.js": "267aed79b9f0",
  "drive.js": "67eed0e7e9eb",
  "engine.js": "fb096cd5bc93",
  "explain.js": "8c8ebfb1091d",
@@ -30,7 +30,7 @@ const FILES = {
  "sf.wasm": "ee4f115bdb2d",
  "spots.js": "a0e91aacb0a8",
  "stockfish-license.txt": "0b383d5a63da",
- "store.js": "23c413da75ef",
+ "store.js": "907fcd896275",
  "tree.js": "0d4379c9c4bc"
 }; // { path: hash }
 const CACHE = 'chess-drill';

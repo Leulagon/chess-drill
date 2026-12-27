@@ -8,6 +8,24 @@ const Store = (() => {
   const LOG = 'log-' + new Date().toISOString().slice(0, 7);
   const KEYS = ['repertoire', 'progress', 'stats', 'undo', 'spots', LOG];
 
+  // Saved lines longer than the opening limit are cut once. The full lines are copied first,
+  // and nothing is cut if that copy cannot be saved.
+  const FULL = 'backup-before-move8';
+  async function trim() {
+    const old = data.repertoire || [];
+    const next = Core.capLines(old);
+    if (next === old) return;
+    try {
+      if (!docs) {
+        if (!localStorage.getItem('chessdrill.' + FULL)) localStorage.setItem('chessdrill.' + FULL, JSON.stringify(old));
+      } else {
+        const copy = database.doc(base + FULL);
+        if (!(await copy.get()).exists) await copy.set({ value: old });
+      }
+      await save('repertoire', next);
+    } catch (e) { onStatus('Could not shorten your lines. Reload to try again.'); }
+  }
+
   function local() {
     for (const k of KEYS) {
       try { const v = JSON.parse(localStorage.getItem('chessdrill.' + k)); if (v) data[k] = v; } catch (e) {}
@@ -16,7 +34,7 @@ const Store = (() => {
     data.spots = data.spots || [];
     data[LOG] = data[LOG] || [];
     onStatus('Saved on this device only');
-    onChange();
+    trim().finally(onChange);
   }
 
   async function init(change, status) {
@@ -36,7 +54,7 @@ const Store = (() => {
         const v = snap.exists ? snap.data().value : null;
         data[k] = k === 'progress' || k === 'stats' || k === 'undo' ? { ...(v || {}) } : (v || []);
         seen[k] = true;
-        if (KEYS.every(key => seen[key])) { clearTimeout(timer); onStatus('Synced to your account'); onChange(); }
+        if (KEYS.every(key => seen[key])) { clearTimeout(timer); onStatus('Synced to your account'); trim().finally(onChange); }
       }, () => onStatus('Could not read saved data. Reload to try again.'));
     }
   }
@@ -125,7 +143,7 @@ const Store = (() => {
   }
 
   async function restore(b) {
-    await save('repertoire', b.repertoire);
+    await save('repertoire', Core.capLines(b.repertoire));
     // A backup made before spots has none of their intervals, so keep the ones you have.
     const kept = Array.isArray(b.spots) ? [] : (data.spots || []).map(Core.spotId).filter(id => data.progress[id]);
     await save('progress', { ...b.progress, ...Object.fromEntries(kept.map(id => [id, data.progress[id]])) });

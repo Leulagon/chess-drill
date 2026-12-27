@@ -74,8 +74,30 @@
     return [...answers(before)].filter(([id, san]) => now.has(id) && now.get(id) !== san).map(([id]) => id);
   }
 
+  const OPENING_PLIES = 16; // opening lines stop at move 8
+
+  // Cut a line to the limit. A White line that was cut also loses Black's last reply,
+  // which leaves nothing to practise.
+  function capLine(line) {
+    const moves = line.m.split(' ');
+    if (moves.length <= OPENING_PLIES) return line;
+    return { c: line.c, m: moves.slice(0, line.c === 'w' ? OPENING_PLIES - 1 : OPENING_PLIES).join(' ') };
+  }
+
+  // Drop lines with none of your moves, and lines already contained in a longer one.
+  function tidy(list) {
+    return list.filter((a, i) => a.m && cardsFor(a).length && !list.some((b, j) =>
+      i !== j && a.c === b.c && (b.m + ' ').startsWith(a.m + ' ') && (b.m.length > a.m.length || j < i)));
+  }
+
+  // The saved lines cut to the limit, or the same list when none is over it.
+  function capLines(lines) {
+    return lines.some(l => capLine(l) !== l) ? tidy(lines.map(capLine)) : lines;
+  }
+
   // Positions where the new line has you play something different from a saved line.
   function conflicts(lines, line) {
+    line = capLine(line);
     const mine = new Map(cardsFor(line).map(c => [c.key, c]));
     const out = [];
     lines.forEach((other, index) => {
@@ -92,10 +114,8 @@
     if (replace) {
       for (const c of conflicts(lines, line)) out[c.index] = { c: line.c, m: lines[c.index].m.split(' ').slice(0, c.ply).join(' ') };
     }
-    out.push(line);
-    // Drop lines with none of your moves, and lines already contained in a longer one.
-    return out.filter((a, i) => a.m && cardsFor(a).length && !out.some((b, j) =>
-      i !== j && a.c === b.c && (b.m + ' ').startsWith(a.m + ' ') && (b.m.length > a.m.length || j < i)));
+    out.push(capLine(line));
+    return tidy(out);
   }
 
   function today(now) { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); }
@@ -205,6 +225,6 @@
     return game.load(s.fen) && game.turn() === s.c && s.m.every(san => typeof san === 'string' && game.move(san));
   }
 
-  const api = { spotId, spotAccepts, validSpot, ago, Chess, positionKey, hash, parseMoves, parseGames, cardsFor, changedCards, conflicts, addLine, isDue, grade, practiceGrade, lineStatus, addRun, recentRuns, weakLines, numbered };
+  const api = { spotId, spotAccepts, validSpot, ago, Chess, positionKey, hash, parseMoves, parseGames, cardsFor, changedCards, conflicts, addLine, OPENING_PLIES, capLines, isDue, grade, practiceGrade, lineStatus, addRun, recentRuns, weakLines, numbered };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);
